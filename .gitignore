@@ -1,0 +1,39 @@
+# ---------------------------------------------------------------- local infra
+.m2/
+.npm-cache/
+.angular-home/
+.tmp/
+.pgdata/
+data/
+backend/data/
+
+# ------------------------------------------------------------------- node/ng
+node_modules/
+dist/
+.angular/cache/
+frontend/.angular/
+*.tsbuildinfo
+
+# ---------------------------------------------------------------- java/maven
+backend/target/
+*.class
+
+# ------------------------------------------------- generated static resources
+# The Angular bundle is copied here by scripts/build.ps1; not committed.
+backend/src/main/resources/META-INF/resources/
+
+# ------------------------------------------------------------------- ide / os
+.vscode/
+frontend/.vscode/
+.idea/
+*.iml
+.DS_Store
+Thumbs.db
+
+# ------------------------------------------------------------------------ env
+.env
+.env.local
+
+# ------------------------------------------------------- generated artifacts
+*.log
+logs/

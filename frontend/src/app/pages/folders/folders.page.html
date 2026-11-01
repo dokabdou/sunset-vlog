@@ -1,0 +1,237 @@
+<div class="page">
+  <header class="page-header">
+    <div>
+      <span class="eyebrow">Organize</span>
+      <h1 class="page-title">Folders</h1>
+      <p class="page-subtitle">
+        Group clips by trip, season or mood. {{ totalFolders() }} folder(s) holding
+        {{ totalVideos() }} filed vlogs.
+      </p>
+    </div>
+    <button type="button" class="btn btn-primary" (click)="openCreate()">
+      <app-icon name="plus" [size]="17" />
+      New folder
+    </button>
+  </header>
+
+  @if (loading()) {
+    <div class="folder-grid">
+      @for (item of [1, 2, 3, 4, 5, 6]; track item) {
+        <div class="skeleton folder-skeleton"></div>
+      }
+    </div>
+  } @else if (!folders().length) {
+    <div class="empty">
+      <span class="empty-icon"><app-icon name="folder" [size]="26" /></span>
+      <h3>No folders yet</h3>
+      <p>Create a folder, then assign vlogs while importing or editing.</p>
+      <button type="button" class="btn btn-primary btn-sm" (click)="openCreate()">
+        <app-icon name="plus" [size]="15" />
+        Create a folder
+      </button>
+    </div>
+  } @else {
+    <div class="folder-grid">
+      @for (folder of folders(); track folder.id) {
+        <a class="folder-card" [routerLink]="['/']" [queryParams]="{ folder: folder.id }">
+          <span class="folder-accent" [style.background]="folder.color"></span>
+          <div class="folder-cover">
+            @if (folder.coverVideoId) {
+              <img [src]="coverUrl(folder)" [alt]="folder.name" loading="lazy" />
+            } @else {
+              <div class="folder-cover-empty"><app-icon name="folder" [size]="30" /></div>
+            }
+            <span class="folder-count"
+              >{{ folder.videoCount }} {{ folder.videoCount === 1 ? 'vlog' : 'vlogs' }}</span
+            >
+          </div>
+          <div class="folder-body">
+            <div class="folder-title-row">
+              <h3>{{ folder.name }}</h3>
+              <div class="folder-actions">
+                <button
+                  type="button"
+                  class="mini-btn"
+                  [class.is-shared]="folder.shareToken"
+                  (click)="openShare(folder, $event)"
+                  [attr.aria-label]="folder.shareToken ? 'Manage public link' : 'Share folder'"
+                >
+                  <app-icon name="globe" [size]="14" />
+                </button>
+                <button
+                  type="button"
+                  class="mini-btn"
+                  (click)="openEdit(folder, $event)"
+                  aria-label="Edit folder"
+                >
+                  <app-icon name="edit" [size]="14" />
+                </button>
+                <button
+                  type="button"
+                  class="mini-btn danger"
+                  (click)="remove(folder, $event)"
+                  aria-label="Delete folder"
+                >
+                  <app-icon name="trash" [size]="14" />
+                </button>
+              </div>
+            </div>
+            <p class="folder-desc">{{ folder.description || 'No description' }}</p>
+            <div class="folder-meta">
+              <span
+                ><app-icon name="clock" [size]="13" /> {{ duration(folder.totalDurationMs) }}</span
+              >
+              <span><app-icon name="film" [size]="13" /> {{ folder.videoCount }} clips</span>
+              @if (folder.shareToken) {
+                <span class="folder-shared"><app-icon name="globe" [size]="13" /> Public link</span>
+              }
+            </div>
+          </div>
+        </a>
+      }
+    </div>
+  }
+</div>
+
+@if (dialogOpen()) {
+  <div class="dialog-backdrop" (click)="closeDialog()" role="presentation">
+    <div class="dialog" role="dialog" aria-modal="true" (click)="$event.stopPropagation()">
+      <h2 class="dialog-title">{{ editingId() ? 'Edit folder' : 'New folder' }}</h2>
+      <p class="dialog-sub">
+        Folders live in the sidebar filters and help find a series of vlogs quickly.
+      </p>
+
+      <div class="folder-form">
+        <label class="field">
+          <span class="field-label">Name</span>
+          <input
+            type="text"
+            [ngModel]="name()"
+            (ngModelChange)="name.set($event)"
+            placeholder="Summer 2026, Lisbon, Night walks…"
+          />
+        </label>
+
+        <label class="field">
+          <span class="field-label">Description</span>
+          <textarea
+            [ngModel]="description()"
+            (ngModelChange)="description.set($event)"
+            placeholder="What ties these vlogs together?"
+          ></textarea>
+        </label>
+
+        <div class="field">
+          <span class="field-label">Accent colour</span>
+          <div class="swatches">
+            @for (swatch of swatches; track swatch) {
+              <button
+                type="button"
+                class="swatch"
+                [class.is-active]="color() === swatch"
+                [style.background]="swatch"
+                (click)="color.set(swatch)"
+                [attr.aria-label]="'Use colour ' + swatch"
+              ></button>
+            }
+          </div>
+        </div>
+      </div>
+
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-ghost" (click)="closeDialog()">Cancel</button>
+        <button type="button" class="btn btn-primary" [disabled]="saving()" (click)="save()">
+          @if (saving()) {
+            <app-icon name="refresh" [size]="16" class="spin" />
+            Saving…
+          } @else {
+            <app-icon name="check" [size]="16" />
+            {{ editingId() ? 'Save folder' : 'Create folder' }}
+          }
+        </button>
+      </div>
+    </div>
+  </div>
+}
+
+@if (shareTarget(); as folder) {
+  <div class="dialog-backdrop" (click)="closeShare()" role="presentation">
+    <div
+      class="dialog"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="share-title"
+      (click)="$event.stopPropagation()"
+    >
+      <h2 class="dialog-title" id="share-title">Share "{{ folder.name }}"</h2>
+      <p class="dialog-sub">
+        Anyone with the link can browse and watch the vlogs in this folder. The rest of your library
+        stays private.
+      </p>
+
+      @if (folder.shareToken) {
+        <label class="field">
+          <span class="field-label">Public link</span>
+          <div class="share-row">
+            <input type="text" readonly [value]="shareUrl(folder)" (focus)="selectAll($event)" />
+            <button type="button" class="btn btn-primary" (click)="copyShareLink(folder)">
+              <app-icon name="copy" [size]="15" />
+              Copy
+            </button>
+          </div>
+        </label>
+        <p class="field-hint">
+          Rotating the link or stopping sharing invalidates the current URL immediately.
+        </p>
+
+        <div class="dialog-actions">
+          <button
+            type="button"
+            class="btn btn-ghost"
+            [disabled]="shareBusy()"
+            (click)="stopShare()"
+          >
+            Stop sharing
+          </button>
+          <button
+            type="button"
+            class="btn btn-ghost"
+            [disabled]="shareBusy()"
+            (click)="createShare(true)"
+          >
+            New link
+          </button>
+          <a class="btn btn-primary" [href]="shareUrl(folder)" target="_blank" rel="noopener">
+            <app-icon name="external" [size]="15" />
+            Open
+          </a>
+        </div>
+      } @else {
+        <div class="share-empty">
+          <span class="share-icon"><app-icon name="globe" [size]="20" /></span>
+          <p>
+            This folder is private. Creating a link lets unregistered visitors scroll through its
+            vlogs — nothing else is exposed.
+          </p>
+        </div>
+
+        <div class="dialog-actions">
+          <button type="button" class="btn btn-ghost" (click)="closeShare()">Cancel</button>
+          <button
+            type="button"
+            class="btn btn-primary"
+            [disabled]="shareBusy()"
+            (click)="createShare(false)"
+          >
+            @if (shareBusy()) {
+              <app-icon name="refresh" [size]="16" class="spin" />
+            } @else {
+              <app-icon name="globe" [size]="16" />
+            }
+            Create public link
+          </button>
+        </div>
+      }
+    </div>
+  </div>
+}

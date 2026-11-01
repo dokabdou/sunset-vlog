@@ -1,0 +1,91 @@
+<article
+  class="tile"
+  [class.tile-feature]="feature()"
+  (mouseenter)="onEnter()"
+  (mouseleave)="onLeave()"
+  (click)="open()"
+  (keydown.enter)="open()"
+  tabindex="0"
+  role="button"
+  [attr.aria-label]="'Play ' + video().title"
+>
+  <div class="tile-media">
+    @if (video().thumbnailUrl) {
+      <img
+        class="tile-thumb"
+        [src]="api.thumbnailUrl(video())"
+        [alt]="video().title"
+        loading="lazy"
+      />
+    } @else {
+      <div class="tile-placeholder">
+        <app-icon name="film" [size]="34" />
+      </div>
+    }
+
+    @if (hovered()) {
+      <video
+        class="tile-preview"
+        [src]="api.streamUrl(video())"
+        autoplay
+        muted
+        loop
+        playsinline
+        preload="auto"
+        (error)="onPreviewError()"
+      ></video>
+    }
+
+    <div class="tile-scrim"></div>
+
+    <div class="tile-top">
+      @if (video().folderName) {
+        <span class="tile-folder">
+          <i class="dot" [style.background]="video().folderColor || 'var(--orange)'"></i>
+          {{ video().folderName }}
+        </span>
+      }
+      <button
+        type="button"
+        class="tile-action"
+        [class.is-fav]="video().favorite"
+        (click)="toggleFavorite($event)"
+        [attr.aria-label]="video().favorite ? 'Remove from favourites' : 'Add to favourites'"
+      >
+        <app-icon name="heart" [size]="17" />
+      </button>
+    </div>
+
+    <div class="tile-play">
+      <app-icon name="play" [size]="22" />
+    </div>
+
+    <div class="tile-bottom">
+      <div class="tile-title">{{ video().title }}</div>
+      <div class="tile-meta">
+        <span class="badge">{{ duration() }}</span>
+        <span class="tile-views">
+          <app-icon name="eye" [size]="14" />
+          {{ views() }}
+        </span>
+        @for (tag of video().tags.slice(0, feature() ? 4 : 2); track tag) {
+          <span class="tile-tag">#{{ tag }}</span>
+        }
+      </div>
+    </div>
+
+    <button
+      type="button"
+      class="tile-edit"
+      (click)="requestEdit($event)"
+      aria-label="Edit video details"
+      title="Edit details"
+    >
+      <app-icon name="edit" [size]="16" />
+    </button>
+
+    @if (progress() > 0) {
+      <div class="tile-progress"><span [style.width.%]="progress()"></span></div>
+    }
+  </div>
+</article>

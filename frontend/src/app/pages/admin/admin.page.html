@@ -1,0 +1,792 @@
+<div class="page admin">
+  <header class="page-header">
+    <div>
+      <span class="eyebrow">Control room</span>
+      <h1 class="page-title">Admin</h1>
+      <p class="page-subtitle">
+        Library management, bulk import &amp; export, backups and security for the archive.
+      </p>
+    </div>
+    <div class="admin-head-actions">
+      <button type="button" class="btn btn-ghost" (click)="loadStats(); loadLibrary(); loadTrash()">
+        <app-icon name="refresh" [size]="16" />
+        Refresh
+      </button>
+      <a class="btn btn-primary" routerLink="/import">
+        <app-icon name="upload" [size]="16" />
+        Import videos
+      </a>
+    </div>
+  </header>
+
+  <nav class="tabs" aria-label="Admin sections">
+    @for (item of tabs; track item.id) {
+      <button
+        type="button"
+        class="tab"
+        [class.is-active]="tab() === item.id"
+        (click)="switchTab(item.id)"
+      >
+        <app-icon [name]="item.icon" [size]="16" />
+        {{ item.label }}
+      </button>
+    }
+  </nav>
+
+  <!-- ============================================================ overview -->
+  @if (tab() === 'overview') {
+    <section class="admin-section">
+      @if (stats(); as s) {
+        <div class="stat-grid">
+          <article class="stat-card">
+            <span class="stat-icon"><app-icon name="film" [size]="18" /></span>
+            <div class="stat-value">{{ s.videos }}</div>
+            <div class="stat-label">Vlogs</div>
+            <div class="stat-hint">{{ s.folders }} folders · {{ s.tags }} tags</div>
+          </article>
+          <article class="stat-card">
+            <span class="stat-icon"><app-icon name="clock" [size]="18" /></span>
+            <div class="stat-value">{{ totalDuration(s.totalDurationMs) }}</div>
+            <div class="stat-label">Total footage</div>
+            <div class="stat-hint">avg {{ totalDuration(s.averageDurationMs) }} per vlog</div>
+          </article>
+          <article class="stat-card">
+            <span class="stat-icon"><app-icon name="disk" [size]="18" /></span>
+            <div class="stat-value">{{ size(s.totalSizeBytes) }}</div>
+            <div class="stat-label">Storage used</div>
+            <div class="stat-hint">videos + thumbnails</div>
+          </article>
+          <article class="stat-card">
+            <span class="stat-icon"><app-icon name="eye" [size]="18" /></span>
+            <div class="stat-value">{{ views(s.totalViews) }}</div>
+            <div class="stat-label">Views</div>
+            <div class="stat-hint">{{ s.inProgress }} in progress</div>
+          </article>
+          <article class="stat-card">
+            <span class="stat-icon"><app-icon name="heart" [size]="18" /></span>
+            <div class="stat-value">{{ s.favorites }}</div>
+            <div class="stat-label">Favorites</div>
+            <div class="stat-hint">{{ s.trashed }} in trash</div>
+          </article>
+          <article class="stat-card">
+            <span class="stat-icon"><app-icon name="tag" [size]="18" /></span>
+            <div class="stat-value">{{ s.topTags.length ? s.topTags[0].name : '—' }}</div>
+            <div class="stat-label">Top tag</div>
+            <div class="stat-hint">
+              {{ s.topTags.length ? s.topTags[0].count + ' vlogs' : 'no tags yet' }}
+            </div>
+          </article>
+        </div>
+
+        <div class="overview-grid">
+          <div class="card">
+            <div class="card-head">
+              <h3 class="card-title">Folders</h3>
+              <a class="btn btn-ghost btn-sm" routerLink="/folders">Manage</a>
+            </div>
+            @if (s.folderStats.length) {
+              <ul class="folder-bars">
+                @for (folder of s.folderStats; track folder.id) {
+                  <li>
+                    <div class="folder-bar-head">
+                      <span class="folder-name">
+                        <i [style.background]="folder.color"></i>
+                        {{ folder.name }}
+                      </span>
+                      <span class="muted"
+                        >{{ folder.videoCount }} · {{ totalDuration(folder.totalDurationMs) }}</span
+                      >
+                    </div>
+                    <div class="bar">
+                      <span
+                        [style.width.%]="folderWidth(folder.videoCount)"
+                        [style.background]="folder.color"
+                      ></span>
+                    </div>
+                  </li>
+                }
+              </ul>
+            } @else {
+              <p class="muted">No folders yet — create one while importing.</p>
+            }
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h3 class="card-title">Top tags</h3>
+              <span class="muted">{{ s.tags }} total</span>
+            </div>
+            @if (s.topTags.length) {
+              <div class="wrap">
+                @for (tag of s.topTags; track tag.name) {
+                  <a class="chip" [routerLink]="['/']" [queryParams]="{ tag: tag.name }">
+                    #{{ tag.name }}
+                    <span class="chip-count">{{ tag.count }}</span>
+                  </a>
+                }
+              </div>
+            } @else {
+              <p class="muted">Tag vlogs to build a searchable archive.</p>
+            }
+
+            <div class="divider"></div>
+
+            <h4 class="mini-title">Latest additions</h4>
+            <ul class="mini-list">
+              @for (video of s.recent; track video.id) {
+                <li>
+                  <a [routerLink]="['/watch', video.id]">
+                    <span class="mini-thumb">
+                      @if (video.thumbnailUrl) {
+                        <img [src]="thumb(video)" [alt]="video.title" loading="lazy" />
+                      } @else {
+                        <app-icon name="film" [size]="14" />
+                      }
+                    </span>
+                    <span class="mini-body">
+                      <strong>{{ video.title }}</strong>
+                      <small>{{ duration(video.durationMs) }} · {{ date(video.createdAt) }}</small>
+                    </span>
+                    <app-icon name="chevron-right" [size]="14" />
+                  </a>
+                </li>
+              }
+              @if (!s.recent.length) {
+                <li class="muted">Nothing imported yet.</li>
+              }
+            </ul>
+          </div>
+        </div>
+      } @else {
+        <div class="stat-grid">
+          @for (item of [1, 2, 3, 4, 5, 6]; track item) {
+            <div class="skeleton stat-skeleton"></div>
+          }
+        </div>
+      }
+    </section>
+  }
+
+  <!-- ============================================================= library -->
+  @if (tab() === 'library') {
+    <section class="admin-section">
+      <div class="library-toolbar">
+        <div class="search-input">
+          <app-icon name="search" [size]="16" />
+          <input
+            type="search"
+            placeholder="Search the library…"
+            [ngModel]="search()"
+            (ngModelChange)="onSearch($event)"
+          />
+        </div>
+        <span class="muted">{{ library().length }} vlogs</span>
+        @if (selectionCount()) {
+          <div class="bulk-bar">
+            <span>{{ selectionCount() }} selected</span>
+            <button type="button" class="btn btn-danger btn-sm" (click)="trashSelected()">
+              <app-icon name="trash" [size]="14" />
+              Move to trash
+            </button>
+            <button type="button" class="btn btn-ghost btn-sm" (click)="selection.set([])">
+              Clear
+            </button>
+          </div>
+        }
+      </div>
+
+      @if (loadingLibrary()) {
+        <div class="library-table">
+          @for (item of [1, 2, 3, 4, 5, 6]; track item) {
+            <div class="skeleton row-skeleton"></div>
+          }
+        </div>
+      } @else if (!library().length) {
+        <div class="empty">
+          <span class="empty-icon"><app-icon name="film" [size]="24" /></span>
+          <h3>No vlogs found</h3>
+          <p>Import clips or clear the search to see the library.</p>
+          <a class="btn btn-primary btn-sm" routerLink="/import">Import vlogs</a>
+        </div>
+      } @else {
+        <div class="library-table">
+          <div class="library-row library-head">
+            <span class="cell-check">
+              <input
+                type="checkbox"
+                [checked]="allSelected()"
+                (change)="toggleAll()"
+                aria-label="Select all"
+              />
+            </span>
+            <span class="cell-thumb"></span>
+            <span class="cell-title">Vlog</span>
+            <span class="cell-folder">Folder</span>
+            <span class="cell-tags">Tags</span>
+            <span class="cell-num">Duration</span>
+            <span class="cell-num">Size</span>
+            <span class="cell-num cell-views">Views</span>
+            <span class="cell-date">Added</span>
+            <span class="cell-actions"></span>
+          </div>
+
+          @for (video of library(); track video.id) {
+            <div class="library-row" [class.is-selected]="isSelected(video.id)">
+              <span class="cell-check">
+                <input
+                  type="checkbox"
+                  [checked]="isSelected(video.id)"
+                  (change)="toggleSelect(video.id)"
+                  [attr.aria-label]="'Select ' + video.title"
+                />
+              </span>
+              <a class="cell-thumb" [routerLink]="['/watch', video.id]">
+                @if (video.thumbnailUrl) {
+                  <img [src]="thumb(video)" [alt]="video.title" loading="lazy" />
+                } @else {
+                  <span class="thumb-empty"><app-icon name="film" [size]="14" /></span>
+                }
+              </a>
+              <a class="cell-title" [routerLink]="['/watch', video.id]">
+                <strong>{{ video.title }}</strong>
+                <small>{{ video.originalName }}</small>
+              </a>
+              <span class="cell-folder">
+                @if (video.folderName) {
+                  <span class="folder-pill">
+                    <i [style.background]="video.folderColor || 'var(--orange)'"></i>
+                    {{ video.folderName }}
+                  </span>
+                } @else {
+                  <span class="muted">—</span>
+                }
+              </span>
+              <span class="cell-tags">
+                @for (tag of video.tags.slice(0, 2); track tag) {
+                  <span class="tag-mini">#{{ tag }}</span>
+                }
+                @if (video.tags.length > 2) {
+                  <span class="muted">+{{ video.tags.length - 2 }}</span>
+                }
+              </span>
+              <span class="cell-num mono">{{ duration(video.durationMs) }}</span>
+              <span class="cell-num mono">{{ size(video.sizeBytes) }}</span>
+              <span class="cell-num cell-views mono">{{ views(video.viewCount) }}</span>
+              <span class="cell-date">{{ date(video.createdAt) }}</span>
+              <span class="cell-actions">
+                <button
+                  type="button"
+                  class="mini-btn"
+                  (click)="requestEdit(video)"
+                  title="Edit"
+                  aria-label="Edit"
+                >
+                  <app-icon name="edit" [size]="14" />
+                </button>
+                <button
+                  type="button"
+                  class="mini-btn"
+                  [class.is-fav]="video.favorite"
+                  (click)="toggleFavorite(video)"
+                  title="Favorite"
+                  aria-label="Toggle favorite"
+                >
+                  <app-icon name="heart" [size]="14" />
+                </button>
+                <button
+                  type="button"
+                  class="mini-btn danger"
+                  (click)="trashOne(video)"
+                  title="Trash"
+                  aria-label="Move to trash"
+                >
+                  <app-icon name="trash" [size]="14" />
+                </button>
+              </span>
+            </div>
+          }
+        </div>
+      }
+    </section>
+  }
+
+  <!-- ========================================================== bulk import -->
+  @if (tab() === 'bulk') {
+    <section class="admin-section bulk-layout">
+      <div class="card">
+        <h3 class="card-title">Bulk video import</h3>
+        <p class="card-hint">
+          Drop many clips at once. Set a title for each one — leave it empty to use the video date
+          shown in the field — and apply tags and a folder to the whole batch.
+        </p>
+
+        <div class="drop-mini" (dragover)="$event.preventDefault()" (drop)="onBulkDrop($event)">
+          <input
+            class="bulk-file-input"
+            type="file"
+            accept="video/*,video/quicktime,.mov,.mp4,.m4v"
+            multiple
+            (change)="onBulkPicked($event)"
+            aria-label="Choose videos for bulk import"
+          />
+          <app-icon name="upload" [size]="22" />
+          <span>Choose or drop video files</span>
+        </div>
+
+        @if (bulkItems().length) {
+          <div class="bulk-summary">
+            <span>{{ bulkItems().length }} files · {{ bulkSize() }}</span>
+            <button type="button" class="btn btn-ghost btn-sm" (click)="bulkItems.set([])">
+              Clear all
+            </button>
+          </div>
+          <ul class="bulk-list">
+            @for (item of bulkItems(); track item.id) {
+              <li [class]="'bulk-item status-' + item.status">
+                <span class="bulk-thumb">
+                  @if (item.thumbnail) {
+                    <img [src]="item.thumbnail" alt="" />
+                  } @else if (item.thumbnail === null) {
+                    <app-icon name="film" [size]="16" />
+                  } @else {
+                    <span class="bulk-thumb-loading"></span>
+                  }
+                  <span class="bulk-status">
+                    @switch (item.status) {
+                      @case ('done') {
+                        <app-icon name="check" [size]="12" />
+                      }
+                      @case ('error') {
+                        <app-icon name="alert" [size]="12" />
+                      }
+                      @case ('uploading') {
+                        <app-icon name="refresh" [size]="12" class="spin" />
+                      }
+                      @default {
+                        <app-icon name="film" [size]="12" />
+                      }
+                    }
+                  </span>
+                </span>
+
+                <span class="bulk-body">
+                  <span class="bulk-line">
+                    <span class="bulk-name" [title]="item.file.name">{{ item.file.name }}</span>
+                    <span class="bulk-size">{{ size(item.file.size) }}</span>
+                  </span>
+
+                  <input
+                    class="bulk-title"
+                    type="text"
+                    maxlength="300"
+                    [ngModel]="item.title"
+                    (ngModelChange)="setBulkTitle(item.id, $event)"
+                    [placeholder]="item.defaultTitle"
+                    [disabled]="item.status === 'uploading' || item.status === 'done'"
+                    [attr.aria-label]="'Title for ' + item.file.name"
+                  />
+
+                  @if (item.status === 'uploading') {
+                    <span class="bulk-progress"><span [style.width.%]="item.progress"></span></span>
+                  }
+                  @if (item.message) {
+                    <small [class.error]="item.status === 'error'">{{ item.message }}</small>
+                  }
+                </span>
+
+                @if (item.status !== 'uploading') {
+                  <button
+                    type="button"
+                    class="mini-btn"
+                    (click)="removeBulk(item.id)"
+                    aria-label="Remove"
+                  >
+                    <app-icon name="close" [size]="13" />
+                  </button>
+                }
+              </li>
+            }
+          </ul>
+        }
+
+        <div class="bulk-meta">
+          <label class="field">
+            <span class="field-label">Tags for this batch</span>
+            <input
+              type="text"
+              [ngModel]="bulkTags()"
+              (ngModelChange)="bulkTags.set($event)"
+              placeholder="trip, summer, drone"
+            />
+          </label>
+          <label class="field">
+            <span class="field-label">Folder</span>
+            <select
+              [ngModel]="bulkFolderId() === null ? '' : bulkFolderId()"
+              (ngModelChange)="bulkFolderId.set($event === '' ? null : +$event)"
+            >
+              <option value="">No folder</option>
+              @for (folder of folders(); track folder.id) {
+                <option [value]="folder.id">{{ folder.name }}</option>
+              }
+            </select>
+          </label>
+          <div class="inline-create">
+            <input
+              type="text"
+              [ngModel]="bulkFolderName()"
+              (ngModelChange)="bulkFolderName.set($event)"
+              placeholder="New folder"
+              (keydown.enter)="createBulkFolder()"
+            />
+            <button
+              type="button"
+              class="btn btn-ghost btn-sm"
+              [disabled]="!bulkFolderName().trim()"
+              (click)="createBulkFolder()"
+            >
+              <app-icon name="plus" [size]="13" />
+            </button>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          class="btn btn-primary bulk-start"
+          [disabled]="!bulkPending() || bulkUploading()"
+          (click)="startBulkUpload()"
+        >
+          @if (bulkUploading()) {
+            <app-icon name="refresh" [size]="16" class="spin" />
+            Importing…
+          } @else {
+            <app-icon name="upload" [size]="16" />
+            Import {{ bulkPending() }} files
+          }
+        </button>
+      </div>
+
+      <div class="card side-card">
+        <h3 class="card-title">Bulk tips</h3>
+        <ul class="tip-list">
+          <li>
+            <app-icon name="check" [size]="14" /> Keep file names descriptive — they become titles.
+          </li>
+          <li>
+            <app-icon name="check" [size]="14" /> Duplicates are detected by content hash and
+            skipped.
+          </li>
+          <li>
+            <app-icon name="check" [size]="14" /> Thumbnails and durations are generated per file.
+          </li>
+          <li>
+            <app-icon name="check" [size]="14" /> For restoring a previous backup, use the Backup
+            tab.
+          </li>
+        </ul>
+      </div>
+    </section>
+  }
+
+  <!-- ================================================================ backup -->
+  @if (tab() === 'backup') {
+    <section class="admin-section backup-grid">
+      <div class="card">
+        <div class="card-head">
+          <h3 class="card-title">Export archive</h3>
+          <span class="badge badge-orange">ZIP + manifest</span>
+        </div>
+        <p class="card-hint">
+          Bundles every vlog, thumbnail and all metadata (folders, tags, watch progress) into one
+          portable zip.
+        </p>
+
+        <button
+          type="button"
+          class="btn btn-primary"
+          [disabled]="exporting()"
+          (click)="exportArchive()"
+        >
+          @if (exporting()) {
+            <app-icon name="refresh" [size]="16" class="spin" />
+            Packaging…
+          } @else {
+            <app-icon name="download" [size]="16" />
+            Create export archive
+          }
+        </button>
+
+        @if (exportResult(); as result) {
+          <div class="export-result">
+            <div class="export-file">
+              <app-icon name="download" [size]="18" />
+              <div>
+                <strong class="mono">{{ result.fileName }}</strong>
+                <small
+                  >{{ result.videoCount }} vlogs · {{ result.folderCount }} folders ·
+                  {{ size(result.sizeBytes) }}</small
+                >
+              </div>
+            </div>
+            <button type="button" class="btn btn-primary btn-sm" (click)="downloadExport(result)">
+              <app-icon name="download" [size]="14" />
+              Download zip
+            </button>
+            <p class="field-hint">
+              Archives are kept on the server for 48 hours, then cleaned up automatically.
+            </p>
+          </div>
+        }
+      </div>
+
+      <div class="card">
+        <h3 class="card-title">Restore from archive</h3>
+        <p class="card-hint">
+          Import a previously exported zip. Existing vlogs are matched by content hash, so
+          re-importing is safe.
+        </p>
+        <label class="file-drop">
+          <input
+            type="file"
+            accept=".zip,application/zip"
+            hidden
+            (change)="onArchivePicked($event)"
+            [disabled]="importing()"
+          />
+          @if (importing()) {
+            <app-icon name="refresh" [size]="18" class="spin" />
+            Restoring archive…
+          } @else {
+            <app-icon name="upload" [size]="18" />
+            Choose a .zip archive
+          }
+        </label>
+
+        @if (importResult(); as result) {
+          <div class="import-result">
+            <div class="import-stats">
+              <span class="ok">{{ result.imported }} imported</span>
+              <span>{{ result.duplicates }} duplicates</span>
+              <span class="error">{{ result.failed }} failed</span>
+            </div>
+            @if (result.errors.length) {
+              <ul class="import-errors">
+                @for (error of result.errors.slice(0, 5); track error) {
+                  <li>{{ error }}</li>
+                }
+              </ul>
+            }
+          </div>
+        }
+      </div>
+
+      <div class="card">
+        <h3 class="card-title">Maintenance</h3>
+        <p class="card-hint">Regenerate thumbnails, clean sessions and remove orphan tags.</p>
+        <div class="maintenance-actions">
+          <button type="button" class="btn btn-ghost" [disabled]="reindexing()" (click)="reindex()">
+            <app-icon name="refresh" [size]="15" [class.spin]="reindexing()" />
+            Rebuild thumbnails
+          </button>
+          <button
+            type="button"
+            class="btn btn-ghost"
+            [disabled]="maintaining()"
+            (click)="runMaintenance()"
+          >
+            <app-icon name="sparkles" [size]="15" [class.spin]="maintaining()" />
+            Clean up
+          </button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h3 class="card-title">Active sessions</h3>
+          <span class="muted">{{ sessions().length }}</span>
+        </div>
+        <ul class="session-list">
+          @for (session of sessions(); track session.id) {
+            <li>
+              <span class="session-dot" [class.is-current]="session.current"></span>
+              <span class="session-body">
+                <strong>{{ session.current ? 'This device' : 'Signed in device' }}</strong>
+                <small>{{ session.userAgent }}</small>
+              </span>
+              <span class="session-expiry">{{ date(session.expiresAt) }}</span>
+            </li>
+          }
+          @if (!sessions().length) {
+            <li class="muted">No active sessions.</li>
+          }
+        </ul>
+      </div>
+    </section>
+  }
+
+  <!-- ================================================================= trash -->
+  @if (tab() === 'trash') {
+    <section class="admin-section">
+      <div class="trash-head">
+        <div>
+          <h2 class="section-title">Trash</h2>
+          <p class="muted">
+            {{ trash().length }} videos · files are kept until you empty the trash.
+          </p>
+        </div>
+        <button
+          type="button"
+          class="btn btn-danger"
+          [disabled]="!trash().length"
+          (click)="emptyTrash()"
+        >
+          <app-icon name="trash" [size]="15" />
+          Empty trash
+        </button>
+      </div>
+
+      @if (loadingTrash()) {
+        <div class="trash-list">
+          @for (item of [1, 2, 3]; track item) {
+            <div class="skeleton row-skeleton"></div>
+          }
+        </div>
+      } @else if (!trash().length) {
+        <div class="empty">
+          <span class="empty-icon"><app-icon name="trash" [size]="24" /></span>
+          <h3>Trash is empty</h3>
+          <p>Deleted videos land here first, so nothing disappears by accident.</p>
+        </div>
+      } @else {
+        <div class="trash-list">
+          @for (video of trash(); track video.id) {
+            <div class="trash-row">
+              <span class="trash-thumb">
+                @if (video.thumbnailUrl) {
+                  <img [src]="thumb(video)" [alt]="video.title" loading="lazy" />
+                } @else {
+                  <app-icon name="film" [size]="16" />
+                }
+              </span>
+              <div class="trash-body">
+                <strong>{{ video.title }}</strong>
+                <small
+                  >{{ duration(video.durationMs) }} · {{ size(video.sizeBytes) }} · deleted
+                  {{ date(video.updatedAt) }}</small
+                >
+              </div>
+              <button type="button" class="btn btn-ghost btn-sm" (click)="restore(video)">
+                <app-icon name="restore" [size]="14" />
+                Restore
+              </button>
+              <button type="button" class="btn btn-danger btn-sm" (click)="purge(video)">
+                <app-icon name="trash" [size]="14" />
+                Delete forever
+              </button>
+            </div>
+          }
+        </div>
+      }
+    </section>
+  }
+
+  <!-- ============================================================== settings -->
+  @if (tab() === 'settings') {
+    <section class="admin-section settings-grid">
+      <div class="card">
+        <h3 class="card-title">Change password</h3>
+        <p class="card-hint">
+          Stored as a BCrypt hash (cost 12). Changing it signs out all other sessions immediately.
+        </p>
+
+        <div class="password-form">
+          <label class="field">
+            <span class="field-label">Current password</span>
+            <input
+              type="password"
+              autocomplete="current-password"
+              [ngModel]="currentPassword()"
+              (ngModelChange)="currentPassword.set($event)"
+            />
+          </label>
+          <label class="field">
+            <span class="field-label">New password</span>
+            <input
+              type="password"
+              autocomplete="new-password"
+              [ngModel]="newPassword()"
+              (ngModelChange)="newPassword.set($event)"
+              placeholder="At least 8 characters"
+            />
+          </label>
+          <label class="field">
+            <span class="field-label">Confirm new password</span>
+            <input
+              type="password"
+              autocomplete="new-password"
+              [ngModel]="confirmPassword()"
+              (ngModelChange)="confirmPassword.set($event)"
+            />
+          </label>
+          <button
+            type="button"
+            class="btn btn-primary"
+            [disabled]="changingPassword() || !currentPassword() || !newPassword()"
+            (click)="changePassword()"
+          >
+            @if (changingPassword()) {
+              <app-icon name="refresh" [size]="16" class="spin" />
+              Updating…
+            } @else {
+              <app-icon name="shield" [size]="16" />
+              Update password
+            }
+          </button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3 class="card-title">Security</h3>
+        <ul class="security-list">
+          <li>
+            <span class="security-icon"><app-icon name="shield" [size]="16" /></span>
+            <div>
+              <strong>Password hashing</strong>
+              <p>BCrypt with a cost factor of 12 and per-password salt.</p>
+            </div>
+          </li>
+          <li>
+            <span class="security-icon"><app-icon name="clock" [size]="16" /></span>
+            <div>
+              <strong>Signed sessions</strong>
+              <p>256-bit random tokens; only SHA-256 hashes are stored in the database.</p>
+            </div>
+          </li>
+          <li>
+            <span class="security-icon"><app-icon name="user" [size]="16" /></span>
+            <div>
+              <strong>Single account</strong>
+              <p>The app is protected by one administrator login — no public sign-up.</p>
+            </div>
+          </li>
+          <li>
+            <span class="security-icon"><app-icon name="alert" [size]="16" /></span>
+            <div>
+              <strong>Signed in as {{ auth.username() || 'admin' }}</strong>
+              <p>Sign out from the sidebar when you finish on a shared machine.</p>
+            </div>
+          </li>
+        </ul>
+      </div>
+    </section>
+  }
+</div>
+
+@if (editing(); as video) {
+  <app-video-editor
+    [video]="video"
+    [folders]="folders()"
+    (saved)="onSaved($event)"
+    (closed)="editing.set(null)"
+  />
+}

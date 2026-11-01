@@ -1,0 +1,63 @@
+name: sunset-vlog
+
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    image: sunset-vlog-backend:1.0.0
+    container_name: sunset-vlog-backend
+    environment:
+      # Only used while the administrator account is created (first start).
+      VLOG_ADMIN_USERNAME: ${VLOG_ADMIN_USERNAME:-admin}
+      VLOG_ADMIN_PASSWORD: ${VLOG_ADMIN_PASSWORD:-changeme}
+      TZ: ${TZ:-UTC}
+      # VLOG_SESSION_TTL_HOURS: "336"
+    volumes:
+      - vlog-data:/data
+    # Not published by default: all traffic goes through the frontend proxy.
+    # Uncomment to reach the API directly (e.g. curl/Swagger at :8081).
+    # ports:
+    #   - "8081:8080"
+    expose:
+      - "8080"
+    restart: unless-stopped
+    stop_grace_period: 30s
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test:
+        ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/api/health || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 25s
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    image: sunset-vlog-frontend:1.0.0
+    container_name: sunset-vlog-frontend
+    ports:
+      - "4200:8080"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "wget -qO- http://127.0.0.1:8080/healthz >/dev/null || exit 1",
+        ]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  vlog-data:
+    name: sunset-vlog-data

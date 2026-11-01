@@ -1,0 +1,100 @@
+@if (auth.isAuthenticated()) {
+  <div class="shell">
+    <aside class="sidebar">
+      <a class="brand" routerLink="/" aria-label="Sunset Vlogs home">
+        <span class="brand-mark">
+          <app-icon name="sun" [size]="20" />
+        </span>
+        <span class="brand-text">
+          <strong>Sunset Vlogs</strong>
+          <small>vlog archive</small>
+        </span>
+      </a>
+
+      <nav class="nav">
+        @for (item of navItems; track item.path) {
+          <a
+            class="nav-link"
+            [routerLink]="item.path"
+            routerLinkActive="is-active"
+            [routerLinkActiveOptions]="{ exact: item.exact }"
+          >
+            <app-icon [name]="item.icon" [size]="19" />
+            <span>{{ item.label }}</span>
+          </a>
+        }
+      </nav>
+
+      <a class="sidebar-cta" routerLink="/import">
+        <span class="sidebar-cta-icon"><app-icon name="plus" [size]="18" /></span>
+        <span>
+          <strong>New vlog</strong>
+          <small>Drop a 2–3 min clip</small>
+        </span>
+      </a>
+
+      <div class="sidebar-footer">
+        <div class="account">
+          <span class="avatar">{{ initial() }}</span>
+          <div class="account-meta">
+            <strong>{{ auth.username() || 'admin' }}</strong>
+            <small>signed in</small>
+          </div>
+          <button
+            type="button"
+            class="icon-btn"
+            (click)="signOut()"
+            title="Sign out"
+            aria-label="Sign out"
+          >
+            <app-icon name="logout" [size]="17" />
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <header class="mobile-bar">
+      <a class="brand brand-compact" routerLink="/">
+        <span class="brand-mark"><app-icon name="sun" [size]="17" /></span>
+        <strong>Sunset</strong>
+      </a>
+      <a class="btn btn-primary btn-sm" routerLink="/import">
+        <app-icon name="plus" [size]="15" />
+        New
+      </a>
+    </header>
+
+    <main class="app-main">
+      @if (auth.mustChangePassword()) {
+        <div class="password-banner" role="status">
+          <app-icon name="shield" [size]="16" />
+          <span
+            >You're still using the bootstrap password. Choose your own to lock the archive
+            down.</span
+          >
+          <a routerLink="/admin" [queryParams]="{ tab: 'settings' }">Open settings →</a>
+        </div>
+      }
+      <router-outlet />
+    </main>
+
+    <nav class="mobile-nav">
+      @for (item of navItems; track item.path) {
+        <a
+          class="mobile-nav-link"
+          [routerLink]="item.path"
+          routerLinkActive="is-active"
+          [routerLinkActiveOptions]="{ exact: item.exact }"
+        >
+          <app-icon [name]="item.icon" [size]="20" />
+          <span>{{ item.label }}</span>
+        </a>
+      }
+    </nav>
+  </div>
+} @else {
+  <router-outlet />
+}
+
+<app-toast-host />
+<app-confirm-host />

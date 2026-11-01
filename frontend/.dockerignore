@@ -1,0 +1,6 @@
+# Dependencies and build output are produced inside the image.
+node_modules
+dist
+.angular
+.vscode
+*.log

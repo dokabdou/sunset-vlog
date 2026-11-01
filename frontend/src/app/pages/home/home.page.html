@@ -1,0 +1,301 @@
+<div class="page home">
+  <header class="page-header home-head">
+    <div>
+      <span class="eyebrow">{{ filtersActive() ? 'Search' : 'The vlog archive' }}</span>
+      <h1 class="page-title">
+        @if (q().trim()) {
+          Results for “{{ q().trim() }}”
+        } @else if (activeFolder(); as folder) {
+          {{ folder.name }}
+        } @else if (tag(); as activeTag) {
+          #{{ activeTag }}
+        } @else if (favoritesOnly()) {
+          Favorites
+        } @else {
+          Sunsets &amp; stories
+        }
+      </h1>
+      <p class="page-subtitle">
+        {{ total() }} {{ total() === 1 ? 'vlog' : 'vlogs' }} · {{ totalRuntime() }} of footage
+        @if (activeFolder(); as folder) {
+          · in {{ folder.name }}
+        }
+      </p>
+    </div>
+    <div class="home-actions">
+      <button
+        type="button"
+        class="btn btn-ghost"
+        (click)="toggleFavorites()"
+        [class.is-fav]="favoritesOnly()"
+      >
+        <app-icon name="heart" [size]="16" />
+        Favorites
+      </button>
+      <a class="btn btn-primary" routerLink="/import">
+        <app-icon name="upload" [size]="17" />
+        Import vlog
+      </a>
+    </div>
+  </header>
+
+  <!-- ------------------------------------------------------------- hero -->
+  @if (hero(); as featured) {
+    <section class="hero">
+      <div
+        class="hero-media"
+        (click)="openVideo(featured)"
+        role="button"
+        tabindex="0"
+        (keydown.enter)="openVideo(featured)"
+      >
+        @if (featured.thumbnailUrl) {
+          <img [src]="api.thumbnailUrl(featured)" [alt]="featured.title" />
+        } @else {
+          <div class="hero-placeholder"><app-icon name="film" [size]="48" /></div>
+        }
+        <div class="hero-shade"></div>
+        <span class="hero-play"><app-icon name="play" [size]="26" /></span>
+        <span class="badge hero-duration">{{ duration(featured.durationMs) }}</span>
+        @if (featured.folderName) {
+          <span class="hero-folder">
+            <i [style.background]="featured.folderColor || 'var(--orange)'"></i>
+            {{ featured.folderName }}
+          </span>
+        }
+      </div>
+
+      <div class="hero-info">
+        <span class="eyebrow">Latest vlog · {{ relative(featured.createdAt) }}</span>
+        <h2>{{ featured.title }}</h2>
+        <p class="hero-desc">
+          {{
+            featured.description ||
+              'A quiet clip from the archive. Add a description to remember the day.'
+          }}
+        </p>
+
+        @if (featured.tags.length) {
+          <div class="wrap hero-tags">
+            @for (tag of featured.tags; track tag) {
+              <button type="button" class="chip" (click)="setTag(tag)">#{{ tag }}</button>
+            }
+          </div>
+        }
+
+        <div class="hero-actions">
+          <button type="button" class="btn btn-primary" (click)="openVideo(featured)">
+            <app-icon name="play" [size]="17" />
+            Watch now
+          </button>
+          <a
+            class="btn btn-ghost"
+            [routerLink]="['/watch', featured.id]"
+            [queryParams]="feedQuery()"
+          >
+            <app-icon name="film" [size]="16" />
+            Vertical feed
+          </a>
+          <button
+            type="button"
+            class="btn-icon"
+            [class.is-active]="featured.favorite"
+            (click)="toggleFavorite(featured)"
+            [attr.aria-label]="featured.favorite ? 'Remove from favourites' : 'Add to favourites'"
+          >
+            <app-icon name="heart" [size]="17" />
+          </button>
+        </div>
+
+        <div class="hero-stats">
+          <span>{{ views(featured.viewCount) }} views</span>
+          <span>{{ featured.width }}×{{ featured.height }}</span>
+          <span>{{ relative(featured.updatedAt) }}</span>
+        </div>
+      </div>
+    </section>
+  }
+
+  <!-- -------------------------------------------------- continue watching -->
+  @if (!filtersActive() && resume().length) {
+    <section class="home-section">
+      <div class="section-head">
+        <h2>Continue watching</h2>
+        <span class="muted">{{ resume().length }} in progress</span>
+      </div>
+      <div class="resume-rail">
+        @for (entry of resume(); track entry.video.id) {
+          <button type="button" class="resume-card" (click)="openVideo(entry.video)">
+            <div class="resume-media">
+              @if (entry.video.thumbnailUrl) {
+                <img
+                  [src]="api.thumbnailUrl(entry.video)"
+                  [alt]="entry.video.title"
+                  loading="lazy"
+                />
+              } @else {
+                <div class="resume-placeholder"><app-icon name="film" [size]="24" /></div>
+              }
+              <span class="badge resume-time">{{ remaining(entry) }} left</span>
+              <span class="resume-bar"><span [style.width.%]="resumePercent(entry)"></span></span>
+            </div>
+            <div class="resume-body">
+              <strong>{{ entry.video.title }}</strong>
+              <small>
+                @if (entry.video.folderName) {
+                  {{ entry.video.folderName }} ·
+                }
+                {{ relative(entry.updatedAt) }}
+              </small>
+            </div>
+          </button>
+        }
+      </div>
+    </section>
+  }
+
+  <!-- ------------------------------------------------------------- filters -->
+  <section class="filters" aria-label="Filter vlogs">
+    <div class="search-input">
+      <app-icon name="search" [size]="17" />
+      <input
+        #searchInput
+        type="search"
+        placeholder="Search titles, tags, folders…"
+        [ngModel]="q()"
+        (ngModelChange)="onSearchInput($event)"
+        (keydown.enter)="immediateSearch()"
+        aria-label="Search vlogs"
+      />
+    </div>
+
+    <select
+      class="sort-select"
+      [ngModel]="sort()"
+      (ngModelChange)="setSort($event)"
+      aria-label="Sort vlogs"
+    >
+      <option value="recent">Newest first</option>
+      <option value="oldest">Oldest first</option>
+      <option value="title">Title A–Z</option>
+      <option value="duration">Longest first</option>
+      <option value="shortest">Shortest first</option>
+      <option value="views">Most viewed</option>
+    </select>
+
+    @if (filtersActive()) {
+      <button type="button" class="btn btn-ghost btn-sm" (click)="clearFilters()">
+        <app-icon name="close" [size]="14" />
+        Clear
+      </button>
+    }
+  </section>
+
+  @if (folders().length) {
+    <div class="chip-row" aria-label="Folders">
+      <button
+        type="button"
+        class="chip"
+        [class.is-active]="folderId() === null"
+        (click)="setFolder(null)"
+      >
+        <app-icon name="grid" [size]="13" />
+        All vlogs
+        <span class="chip-count">{{ total() }}</span>
+      </button>
+      @for (folder of folders(); track folder.id) {
+        <button
+          type="button"
+          class="chip"
+          [class.is-active]="folderId() === folder.id"
+          (click)="setFolder(folder)"
+        >
+          <i class="chip-dot" [style.background]="folder.color"></i>
+          {{ folder.name }}
+          <span class="chip-count">{{ folder.videoCount }}</span>
+        </button>
+      }
+    </div>
+  }
+
+  @if (topTags().length) {
+    <div class="chip-row tag-row" aria-label="Tags">
+      @for (tagItem of topTags(); track tagItem.name) {
+        <button
+          type="button"
+          class="chip"
+          [class.is-active]="tag() === tagItem.name"
+          (click)="tag() === tagItem.name ? setTag(null) : setTag(tagItem.name)"
+        >
+          #{{ tagItem.name }}
+          <span class="chip-count">{{ tagItem.count }}</span>
+        </button>
+      }
+    </div>
+  }
+
+  <!-- -------------------------------------------------------------- mosaic -->
+  @if (loading()) {
+    <div class="mosaic" aria-hidden="true">
+      @for (item of [1, 2, 3, 4, 5, 6, 7, 8]; track item) {
+        <div class="skeleton mosaic-skeleton"></div>
+      }
+    </div>
+  } @else if (!videos().length) {
+    <div class="empty">
+      <span class="empty-icon"><app-icon name="film" [size]="26" /></span>
+      @if (filtersActive()) {
+        <h3>No vlogs match those filters</h3>
+        <p>Try a different search term, folder or tag.</p>
+        <button type="button" class="btn btn-ghost btn-sm" (click)="clearFilters()">
+          Clear filters
+        </button>
+      } @else {
+        <h3>The archive is empty</h3>
+        <p>Import the first 2–3 minute vlog and it will appear here as a mosaic tile.</p>
+        <a class="btn btn-primary btn-sm" routerLink="/import">
+          <app-icon name="upload" [size]="15" />
+          Import the first vlog
+        </a>
+      }
+    </div>
+  } @else {
+    <div class="mosaic">
+      @for (video of videos(); track video.id; let index = $index) {
+        <app-video-card
+          class="mosaic-cell"
+          [class.is-feature]="index === 0 && !filtersActive() && videos().length > 3"
+          [video]="video"
+          [feature]="index === 0 && !filtersActive()"
+          [feedQuery]="feedQuery()"
+          (favoriteChanged)="onFavoriteChanged($event)"
+          (editRequested)="requestEdit($event)"
+        />
+      }
+    </div>
+
+    @if (hasMore()) {
+      <div class="load-more">
+        <button type="button" class="btn btn-ghost" [disabled]="loadingMore()" (click)="loadMore()">
+          @if (loadingMore()) {
+            <app-icon name="refresh" [size]="16" class="spin" />
+            Loading…
+          } @else {
+            <app-icon name="chevron-down" [size]="16" />
+            Load more vlogs
+          }
+        </button>
+        <span class="muted">{{ videos().length }} of {{ total() }}</span>
+      </div>
+    }
+  }
+</div>
+
+@if (editing(); as video) {
+  <app-video-editor
+    [video]="video"
+    [folders]="folders()"
+    (saved)="onSaved($event)"
+    (closed)="editing.set(null)"
+  />
+}

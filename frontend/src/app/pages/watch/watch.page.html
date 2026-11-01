@@ -1,0 +1,224 @@
+<div class="watch" #stage>
+  <header class="watch-top">
+    <a class="round-btn" routerLink="/" aria-label="Back to mosaic">
+      <app-icon name="arrow-left" [size]="19" />
+    </a>
+
+    <div class="watch-heading">
+      <strong>{{ currentTitle() }}</strong>
+      <span>
+        {{ videos().length ? index() + 1 : 0 }} / {{ videos().length }}
+        @if (filterSummary().length) {
+          · {{ filterSummary().join(' · ') }}
+        }
+      </span>
+    </div>
+
+    <div class="watch-top-actions">
+      @if (filterSummary().length) {
+        <button
+          type="button"
+          class="round-btn"
+          (click)="clearFilters()"
+          title="Clear feed filter"
+          aria-label="Clear feed filter"
+        >
+          <app-icon name="close" [size]="17" />
+        </button>
+      }
+      <a class="round-btn" routerLink="/" title="Back to mosaic" aria-label="Back to mosaic">
+        <app-icon name="grid" [size]="18" />
+      </a>
+      <button
+        type="button"
+        class="round-btn"
+        (click)="toggleMute()"
+        [attr.aria-label]="muted() ? 'Unmute' : 'Mute'"
+        [title]="muted() ? 'Unmute (m)' : 'Mute (m)'"
+      >
+        <app-icon [name]="muted() ? 'mute' : 'volume'" [size]="18" />
+      </button>
+      <button
+        type="button"
+        class="round-btn"
+        (click)="enterFullscreen()"
+        aria-label="Fullscreen"
+        title="Fullscreen"
+      >
+        <app-icon name="maximize" [size]="18" />
+      </button>
+    </div>
+  </header>
+
+  @if (loading()) {
+    <div class="watch-state">
+      <app-icon name="refresh" [size]="26" class="spin" />
+      <span>Loading the feed…</span>
+    </div>
+  } @else if (!videos().length) {
+    <div class="watch-state">
+      <span class="empty-icon"><app-icon name="film" [size]="26" /></span>
+      <h2>Nothing to play</h2>
+      <p>No vlogs match this filter.</p>
+      <a class="btn btn-primary btn-sm" routerLink="/">Back to the mosaic</a>
+    </div>
+  } @else {
+    <div class="feed" #feed (scroll)="onFeedScroll()">
+      @for (video of videos(); track video.id; let i = $index) {
+        <section class="slide" [class.is-active]="i === index()" [attr.aria-label]="video.title">
+          <div class="slide-stage">
+            <video
+              #player
+              [src]="api.streamUrl(video)"
+              [poster]="video.thumbnailUrl ? api.thumbnailUrl(video) : ''"
+              [muted]="muted()"
+              preload="none"
+              playsinline
+              webkit-playsinline
+              loop
+              (click)="togglePlay()"
+              (loadedmetadata)="onLoadedMetadata(video, i, player)"
+              (timeupdate)="onTimeUpdate(i, player)"
+              (play)="onPlay(i)"
+              (pause)="onPause(i)"
+              (ended)="onEnded(i)"
+            ></video>
+
+            @if (i === index() && !playing()) {
+              <button type="button" class="center-play" (click)="togglePlay()" aria-label="Play">
+                <app-icon name="play" [size]="30" />
+              </button>
+            }
+
+            @if (i === index() && muted()) {
+              <button type="button" class="sound-cue" (click)="toggleMute()">
+                <app-icon name="mute" [size]="15" />
+                Tap for sound
+              </button>
+            }
+          </div>
+
+          <div class="slide-info">
+            @if (video.folderName) {
+              <span class="info-folder">
+                <i [style.background]="video.folderColor || 'var(--orange)'"></i>
+                {{ video.folderName }}
+              </span>
+            }
+
+            <h1 class="info-title">{{ video.title }}</h1>
+
+            @if (video.description) {
+              <p class="info-description">{{ video.description }}</p>
+            }
+
+            @if (video.tags.length) {
+              <div class="wrap info-tags">
+                @for (tag of video.tags; track tag) {
+                  <a class="chip chip-sm" [routerLink]="['/']" [queryParams]="{ tag: tag }"
+                    >#{{ tag }}</a
+                  >
+                }
+              </div>
+            }
+
+            <div class="info-meta">
+              <span>{{ duration(video.durationMs) }}</span>
+              <span>{{ views(video.viewCount) }} views</span>
+              <span>{{ date(video.createdAt) }}</span>
+              <span>{{ video.width }}×{{ video.height }}</span>
+              <span>{{ relative(video.createdAt) }}</span>
+            </div>
+
+            @if (i === index() && showResumeHint()) {
+              <div class="resume-hint">
+                <app-icon name="clock" [size]="14" />
+                Resumed where you left off
+                <button type="button" (click)="startOver()">Start over</button>
+              </div>
+            }
+          </div>
+
+          <aside class="rail" aria-label="Video actions">
+            <button
+              type="button"
+              class="rail-item"
+              [class.is-active]="video.favorite"
+              (click)="toggleFavorite()"
+              [attr.aria-label]="video.favorite ? 'Remove from favorites' : 'Add to favorites'"
+            >
+              <span class="rail-btn"><app-icon name="heart" [size]="21" /></span>
+              <span>{{ video.favorite ? 'Liked' : 'Like' }}</span>
+            </button>
+
+            <button
+              type="button"
+              class="rail-item"
+              (click)="requestEdit()"
+              aria-label="Edit details"
+            >
+              <span class="rail-btn"><app-icon name="edit" [size]="20" /></span>
+              <span>Edit</span>
+            </button>
+
+            <a class="rail-item" [href]="api.downloadUrl(video)" aria-label="Download original">
+              <span class="rail-btn"><app-icon name="download" [size]="20" /></span>
+              <span>Download</span>
+            </a>
+
+            <button type="button" class="rail-item" (click)="copyLink()" aria-label="Copy link">
+              <span class="rail-btn"><app-icon name="copy" [size]="20" /></span>
+              <span>Copy link</span>
+            </button>
+
+            <button
+              type="button"
+              class="rail-item rail-danger"
+              (click)="moveToTrash()"
+              aria-label="Move to trash"
+            >
+              <span class="rail-btn"><app-icon name="trash" [size]="20" /></span>
+              <span>Trash</span>
+            </button>
+          </aside>
+
+          @if (i === index() && videos().length > 1) {
+            <div class="scroll-hint" aria-hidden="true">
+              <app-icon name="chevron-up" [size]="16" />
+              <span>Scroll for more</span>
+              <app-icon name="chevron-down" [size]="16" />
+            </div>
+          }
+
+          <div
+            class="seek"
+            (click)="seek($event, player)"
+            tabindex="0"
+            role="slider"
+            [attr.aria-valuenow]="i === index() ? progressPercent() : 0"
+            aria-valuemin="0"
+            aria-valuemax="100"
+          >
+            <span class="seek-fill" [style.width.%]="i === index() ? progressPercent() : 0"></span>
+          </div>
+
+          @if (i === index()) {
+            <div class="time-labels">
+              <span>{{ currentLabel() }}</span>
+              <span>{{ durationLabel() }}</span>
+            </div>
+          }
+        </section>
+      }
+    </div>
+  }
+</div>
+
+@if (editing(); as video) {
+  <app-video-editor
+    [video]="video"
+    [folders]="folders()"
+    (saved)="onSaved($event)"
+    (closed)="editing.set(null)"
+  />
+}

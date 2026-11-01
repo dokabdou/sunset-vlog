@@ -1,0 +1,75 @@
+# Sunset Vlogs - production stack for the Proxmox LXC.
+#
+# Deployed as-is by deploy/deploy-lxc.sh; the images are loaded from the archive
+# produced by auto_deploy.sh. Only the frontend is published (the convention is
+# 4200 -> container port 8080); Nginx Proxy Manager forwards
+# sunset-vlogs.abdoudiallo.fr to 10.10.10.<LXC_ID>:4200, and the Cloudflare
+# "Proxmox-Server" tunnel points at NPM (10.10.10.7:80).
+#
+#   TAG=1.0.0 APP_PORT=4200 docker compose -f docker-compose-prod.yml up -d
+#
+# `TAG` and `APP_PORT` are passed by the deploy scripts. `.env` (generated on
+# the first deploy if absent) only supplies the bootstrap administrator
+# credentials, so the app's own secrets never live in this file.
+
+name: sunset-vlog
+
+services:
+  backend:
+    image: sunset-vlog-backend:${TAG:-1.0.0}
+    container_name: sunset-vlog-backend
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      TZ: ${TZ:-UTC}
+    volumes:
+      - sunset-vlog-data:/data
+    expose:
+      - "8080"
+    security_opt:
+      - no-new-privileges:true
+    stop_grace_period: 30s
+    healthcheck:
+      test:
+        ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/api/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  frontend:
+    image: sunset-vlog-frontend:${TAG:-1.0.0}
+    container_name: sunset-vlog-frontend
+    restart: unless-stopped
+    ports:
+      - "${APP_PORT:-4200}:8080"
+    depends_on:
+      backend:
+        condition: service_started
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "wget -qO- http://127.0.0.1:8080/healthz >/dev/null || exit 1",
+        ]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  sunset-vlog-data:
+    name: sunset-vlog-data

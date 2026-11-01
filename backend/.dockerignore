@@ -1,0 +1,7 @@
+# Build artefacts and runtime state are never part of the API image.
+target
+data
+*.log
+
+# The Angular bundle is built and served by the frontend image, not baked here.
+src/main/resources/META-INF/resources

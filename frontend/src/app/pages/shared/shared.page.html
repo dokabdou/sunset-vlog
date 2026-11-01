@@ -1,0 +1,178 @@
+<div class="shared-page">
+  <header class="shared-top">
+    <a class="shared-brand" routerLink="/" aria-label="Sunset Vlogs home">
+      <span class="brand-mark"><app-icon name="sun" [size]="18" /></span>
+      <span>
+        <strong>Sunset</strong>
+        <small>vlog archive</small>
+      </span>
+    </a>
+    <a class="btn btn-ghost btn-sm" routerLink="/login">
+      <app-icon name="user" [size]="15" />
+      Sign in
+    </a>
+  </header>
+
+  <main class="shared-main">
+    @if (loading()) {
+      <div class="shared-skeleton">
+        <div class="skeleton hero-skeleton"></div>
+        <div class="shared-grid">
+          @for (item of [1, 2, 3, 4, 5, 6]; track item) {
+            <div class="skeleton tile-skeleton"></div>
+          }
+        </div>
+      </div>
+    } @else if (error() === 'missing') {
+      <div class="shared-empty">
+        <span class="shared-empty-icon"><app-icon name="globe" [size]="26" /></span>
+        <h1>This shared folder is not available</h1>
+        <p>The link was revoked, the folder was removed, or it was never shared.</p>
+        <a class="btn btn-ghost" routerLink="/login">Open Sunset Vlogs</a>
+      </div>
+    } @else if (error() === 'failed') {
+      <div class="shared-empty">
+        <span class="shared-empty-icon"><app-icon name="alert" [size]="26" /></span>
+        <h1>Could not load the folder</h1>
+        <p>Check your connection and try again.</p>
+        <button type="button" class="btn btn-primary" (click)="load()">
+          <app-icon name="refresh" [size]="16" />
+          Retry
+        </button>
+      </div>
+    } @else {
+      @if (folder(); as shared) {
+        <section class="shared-hero" [style.--share-color]="shared.color">
+          <span class="eyebrow">Shared folder</span>
+          <h1>{{ shared.name }}</h1>
+          @if (shared.description) {
+            <p class="shared-desc">{{ shared.description }}</p>
+          }
+          <div class="shared-meta">
+            <span>{{ shared.videoCount }} {{ shared.videoCount === 1 ? 'vlog' : 'vlogs' }}</span>
+            <span>{{ totalDuration(shared.totalDurationMs) }}</span>
+            <span>Shared {{ date(shared.createdAt) }}</span>
+          </div>
+        </section>
+
+        <div class="shared-grid">
+          @for (video of videos(); track video.id; let i = $index) {
+            <button type="button" class="shared-tile" (click)="openFeed(i)">
+              <span class="tile-media">
+                @if (video.thumbnailUrl) {
+                  <img [src]="video.thumbnailUrl" [alt]="video.title" loading="lazy" />
+                } @else {
+                  <span class="tile-empty"><app-icon name="film" [size]="22" /></span>
+                }
+                <span class="tile-play"><app-icon name="play" [size]="18" /></span>
+                <span class="tile-duration">{{ duration(video.durationMs) }}</span>
+              </span>
+              <span class="tile-body">
+                <strong>{{ video.title }}</strong>
+                @if (video.tags.length) {
+                  <small>{{ tagLine(video.tags) }}</small>
+                }
+              </span>
+            </button>
+          }
+        </div>
+
+        @if (!videos().length) {
+          <div class="shared-empty shared-empty-inline">
+            <span class="shared-empty-icon"><app-icon name="film" [size]="26" /></span>
+            <h2>No vlogs in this folder yet</h2>
+            <p>The owner has not filed any clip here. Check back later.</p>
+          </div>
+        }
+
+        @if (hasMore()) {
+          <div class="shared-more">
+            <button
+              type="button"
+              class="btn btn-ghost"
+              [disabled]="loadingMore()"
+              (click)="loadMore()"
+            >
+              @if (loadingMore()) {
+                <app-icon name="refresh" [size]="16" class="spin" />
+                Loading…
+              } @else {
+                Load more vlogs
+              }
+            </button>
+          </div>
+        }
+
+        <footer class="shared-foot">
+          <span>Shared from Sunset Vlogs</span>
+          <a routerLink="/login">Sign in to your archive</a>
+        </footer>
+      }
+    }
+  </main>
+
+  @if (feedIndex() !== null) {
+    <div class="shared-feed" #feed (scroll)="onFeedScroll()">
+      <header class="feed-top">
+        <button type="button" class="round-btn" (click)="closeFeed()" aria-label="Back to folder">
+          <app-icon name="arrow-left" [size]="19" />
+        </button>
+        <span class="feed-count">{{ (feedIndex() ?? 0) + 1 }} / {{ videos().length }}</span>
+        <button
+          type="button"
+          class="round-btn"
+          (click)="copyShareLink()"
+          aria-label="Copy share link"
+        >
+          <app-icon name="copy" [size]="18" />
+        </button>
+      </header>
+
+      @for (video of videos(); track video.id; let i = $index) {
+        <section class="feed-slide" [attr.aria-label]="video.title">
+          <div class="feed-stage">
+            <video
+              #player
+              [src]="video.streamUrl"
+              [poster]="video.thumbnailUrl || ''"
+              playsinline
+              preload="none"
+              (click)="togglePlay(player)"
+              (play)="onPlay($event, video.id)"
+              (pause)="onPause(video.id)"
+            ></video>
+
+            @if (feedIndex() === i && playingId() !== video.id) {
+              <button
+                type="button"
+                class="feed-play"
+                (click)="$event.stopPropagation(); togglePlay(player)"
+                aria-label="Play"
+              >
+                <app-icon name="play" [size]="26" />
+              </button>
+            }
+          </div>
+
+          <div class="feed-info">
+            @if (video.tags.length) {
+              <div class="feed-tags">
+                @for (tag of video.tags.slice(0, 3); track tag) {
+                  <span>#{{ tag }}</span>
+                }
+              </div>
+            }
+            <h2>{{ video.title }}</h2>
+            @if (video.description) {
+              <p>{{ video.description }}</p>
+            }
+            <small>
+              {{ duration(video.durationMs) }} · {{ date(video.createdAt) }} ·
+              {{ video.viewCount }} views
+            </small>
+          </div>
+        </section>
+      }
+    </div>
+  }
+</div>

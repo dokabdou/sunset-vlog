@@ -1,0 +1,103 @@
+<div class="dialog-backdrop" (click)="onBackdrop($event)" role="presentation">
+  <div
+    class="dialog dialog-lg"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="editor-title"
+    (click)="$event.stopPropagation()"
+  >
+    <h2 class="dialog-title" id="editor-title">Edit vlog details</h2>
+    <p class="dialog-sub">Metadata powers search, folders and the tags shown across the app.</p>
+
+    <div class="editor-meta">
+      <span class="badge badge-orange">{{ formatDuration(video().durationMs) }}</span>
+      <span class="badge">{{ video().width }}×{{ video().height }}</span>
+      <span class="badge">{{ formatBytes(video().sizeBytes) }}</span>
+      <span class="badge">{{ dateLabel(video().createdAt) }}</span>
+      @if (video().originalName) {
+        <span class="editor-file mono" [title]="video().originalName || ''">{{
+          video().originalName
+        }}</span>
+      }
+    </div>
+
+    <div class="editor-grid">
+      <label class="field">
+        <span class="field-label">Title</span>
+        <input
+          type="text"
+          [ngModel]="title()"
+          (ngModelChange)="title.set($event)"
+          maxlength="300"
+          placeholder="A day in Lisbon"
+        />
+      </label>
+
+      <label class="field">
+        <span class="field-label">Folder</span>
+        <select
+          [ngModel]="folderId() === null ? '' : folderId()"
+          (ngModelChange)="onFolderChange($event)"
+        >
+          <option value="">No folder</option>
+          @for (folder of folders(); track folder.id) {
+            <option [value]="folder.id">{{ folder.name }}</option>
+          }
+        </select>
+      </label>
+
+      <label class="field editor-desc">
+        <span class="field-label">Description</span>
+        <textarea
+          [ngModel]="description()"
+          (ngModelChange)="description.set($event)"
+          maxlength="5000"
+          placeholder="What happened in this vlog?"
+        ></textarea>
+      </label>
+
+      <div class="field editor-tags">
+        <span class="field-label">Tags</span>
+        <div class="tag-box">
+          @for (tag of tags(); track tag) {
+            <span class="tag-pill">
+              #{{ tag }}
+              <button
+                type="button"
+                (click)="removeTag(tag)"
+                [attr.aria-label]="'Remove tag ' + tag"
+              >
+                <app-icon name="close" [size]="12" />
+              </button>
+            </span>
+          }
+          <input
+            type="text"
+            class="tag-input"
+            placeholder="Add a tag then press Enter"
+            [ngModel]="tagDraft()"
+            (ngModelChange)="tagDraft.set($event)"
+            (keydown)="onTagKeydown($event)"
+            (blur)="addTagFromDraft()"
+          />
+        </div>
+        <span class="field-hint"
+          >Use tags like travel, sunset, vlog or a city name to find clips later.</span
+        >
+      </div>
+    </div>
+
+    <div class="dialog-actions">
+      <button type="button" class="btn btn-ghost" (click)="close()">Cancel</button>
+      <button type="button" class="btn btn-primary" [disabled]="saving()" (click)="save()">
+        @if (saving()) {
+          <app-icon name="refresh" [size]="16" class="spin" />
+          Saving…
+        } @else {
+          <app-icon name="check" [size]="16" />
+          Save changes
+        }
+      </button>
+    </div>
+  </div>
+</div>

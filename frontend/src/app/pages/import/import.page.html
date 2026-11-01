@@ -1,0 +1,300 @@
+<div class="page">
+  <header class="page-header">
+    <div>
+      <span class="eyebrow">Add to the archive</span>
+      <h1 class="page-title">Import vlogs</h1>
+      <p class="page-subtitle">
+        Drop 2–3 minute clips, rename each one, tag them and file them in a folder. Thumbnails and
+        durations are generated automatically with ffmpeg.
+      </p>
+    </div>
+    <a class="btn btn-ghost" routerLink="/">
+      <app-icon name="grid" [size]="16" />
+      Back to mosaic
+    </a>
+  </header>
+
+  <div class="import-layout">
+    <section class="import-main">
+      <div
+        class="dropzone"
+        [class.is-dragging]="dragging()"
+        [class.is-busy]="uploading()"
+        (click)="openPicker()"
+        (dragover)="onDragOver($event)"
+        (dragleave)="onDragLeave($event)"
+        (drop)="onDrop($event)"
+        role="button"
+        tabindex="0"
+        (keydown.enter)="openPicker()"
+        aria-label="Choose video files"
+      >
+        <span class="dropzone-icon"><app-icon name="upload" [size]="30" /></span>
+        <h2>{{ dragging() ? 'Drop them here' : 'Drag & drop vlogs' }}</h2>
+        <p>or <span class="link">browse files</span> from the computer</p>
+        <div class="dropzone-formats">
+          <span>MP4</span><span>MOV</span><span>WebM</span><span>MKV</span><span>AVI</span>
+        </div>
+        <input
+          #fileInput
+          type="file"
+          accept="video/*,.mp4,.m4v,.mov,.webm,.mkv,.hevc"
+          multiple
+          hidden
+          (change)="onPicked($event)"
+          (click)="$event.stopPropagation()"
+        />
+      </div>
+
+      @if (items().length) {
+        <div class="queue">
+          <div class="queue-head">
+            <div>
+              <h3>Queue</h3>
+              <span class="muted">{{ items().length }} files · {{ totalSize() }}</span>
+            </div>
+            <div class="queue-actions">
+              @if (doneCount()) {
+                <button type="button" class="btn btn-ghost btn-sm" (click)="clearFinished()">
+                  Clear finished
+                </button>
+              }
+              <button
+                type="button"
+                class="btn btn-ghost btn-sm"
+                (click)="openPicker()"
+                [disabled]="uploading()"
+              >
+                <app-icon name="plus" [size]="14" />
+                Add more
+              </button>
+            </div>
+          </div>
+
+          <ul class="queue-list">
+            @for (item of items(); track item.id) {
+              <li class="queue-item" [class]="'queue-item status-' + item.status">
+                <span class="queue-thumb">
+                  @if (item.thumbnail) {
+                    <img [src]="item.thumbnail" alt="" />
+                  } @else if (item.thumbnail === null) {
+                    <app-icon name="film" [size]="16" />
+                  } @else {
+                    <span class="queue-thumb-loading"></span>
+                  }
+                  <span class="queue-status">
+                    @switch (item.status) {
+                      @case ('done') {
+                        <app-icon name="check" [size]="12" />
+                      }
+                      @case ('error') {
+                        <app-icon name="alert" [size]="12" />
+                      }
+                      @case ('uploading') {
+                        <app-icon name="refresh" [size]="12" class="spin" />
+                      }
+                      @default {
+                        <app-icon name="film" [size]="12" />
+                      }
+                    }
+                  </span>
+                </span>
+
+                <div class="queue-body">
+                  <div class="queue-title">
+                    <strong [title]="item.file.name">{{ item.file.name }}</strong>
+                    <span class="muted">
+                      @if (item.status === 'uploading') {
+                        {{ item.progress }}% · {{ formatSize(item.file.size) }}
+                      } @else {
+                        {{ formatSize(item.file.size) }}
+                      }
+                    </span>
+                  </div>
+
+                  <input
+                    class="queue-title-input"
+                    type="text"
+                    maxlength="300"
+                    [ngModel]="item.title"
+                    (ngModelChange)="setItemTitle(item.id, $event)"
+                    [placeholder]="item.defaultTitle"
+                    [disabled]="item.status === 'uploading' || item.status === 'done'"
+                    [attr.aria-label]="'Title for ' + item.file.name"
+                  />
+
+                  @if (item.status === 'uploading') {
+                    <div class="queue-progress"><span [style.width.%]="item.progress"></span></div>
+                    <span class="queue-message">{{ item.message || 'Uploading…' }}</span>
+                  }
+                  @if (item.status === 'error') {
+                    <span class="queue-message error">{{ item.message }}</span>
+                  }
+                  @if (item.status === 'done' && item.video) {
+                    <span class="queue-message ok">
+                      Ready · {{ formatDuration(item.video.durationMs) }}
+                      <a [routerLink]="watchLink(item.video)">Watch now →</a>
+                    </span>
+                  }
+                  @if (item.status === 'pending') {
+                    <span class="queue-message">Waiting to upload</span>
+                  }
+                </div>
+
+                @if (item.status !== 'uploading') {
+                  <button
+                    type="button"
+                    class="queue-remove"
+                    (click)="removeItem(item, $event)"
+                    aria-label="Remove from queue"
+                  >
+                    <app-icon name="close" [size]="15" />
+                  </button>
+                }
+              </li>
+            }
+          </ul>
+        </div>
+      }
+
+      @if (recent().length) {
+        <div class="recent">
+          <h3>Recently imported</h3>
+          <div class="recent-list">
+            @for (video of recent(); track video.id) {
+              <a class="recent-item" [routerLink]="watchLink(video)">
+                <span class="recent-thumb">
+                  @if (video.thumbnailUrl) {
+                    <img [src]="thumb(video)" [alt]="video.title" loading="lazy" />
+                  } @else {
+                    <app-icon name="film" [size]="18" />
+                  }
+                </span>
+                <span class="recent-body">
+                  <strong>{{ video.title }}</strong>
+                  <small
+                    >{{ formatDuration(video.durationMs) }} ·
+                    {{ video.tags.slice(0, 2).join(' · ') || 'no tags' }}</small
+                  >
+                </span>
+                <app-icon name="chevron-right" [size]="16" />
+              </a>
+            }
+          </div>
+        </div>
+      }
+    </section>
+
+    <aside class="import-side">
+      <div class="card details-card">
+        <h3 class="card-title">Details for this upload</h3>
+        <p class="card-hint">
+          Rename each clip in the queue — an empty title uses the video date. Tags and folder apply
+          to every file in this batch.
+        </p>
+
+        <div class="details-form">
+          <label class="field">
+            <span class="field-label">Tags</span>
+            <input
+              type="text"
+              [ngModel]="tagsInput()"
+              (ngModelChange)="tagsInput.set($event)"
+              placeholder="travel, sunset, lisbon"
+            />
+            <span class="field-hint">Comma separated — these power search.</span>
+          </label>
+
+          @if (tags().length) {
+            <div class="tag-suggestions">
+              @for (tag of tags(); track tag.name) {
+                <button type="button" class="chip chip-sm" (click)="appendTag(tag.name)">
+                  #{{ tag.name }}
+                </button>
+              }
+            </div>
+          }
+
+          <label class="field">
+            <span class="field-label">Folder</span>
+            <select
+              [ngModel]="folderId() === null ? '' : folderId()"
+              (ngModelChange)="selectFolder($event)"
+            >
+              <option value="">No folder</option>
+              @for (folder of folders(); track folder.id) {
+                <option [value]="folder.id">{{ folder.name }}</option>
+              }
+            </select>
+          </label>
+
+          <div class="inline-create">
+            <input
+              type="text"
+              [ngModel]="newFolderName()"
+              (ngModelChange)="newFolderName.set($event)"
+              placeholder="New folder name"
+              (keydown.enter)="createFolder()"
+            />
+            <button
+              type="button"
+              class="btn btn-ghost btn-sm"
+              [disabled]="creatingFolder() || !newFolderName().trim()"
+              (click)="createFolder()"
+            >
+              <app-icon name="plus" [size]="14" />
+              Create
+            </button>
+          </div>
+
+          <div class="upload-summary">
+            <div>
+              <span>Files</span><strong>{{ pendingCount() }}</strong>
+            </div>
+            <div>
+              <span>Size</span><strong>{{ totalSize() }}</strong>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            class="btn btn-primary upload-btn"
+            [disabled]="!pendingCount() || uploading()"
+            (click)="startUpload()"
+          >
+            @if (uploading()) {
+              <app-icon name="refresh" [size]="17" class="spin" />
+              Uploading…
+            } @else {
+              <app-icon name="upload" [size]="17" />
+              Import {{ pendingCount() }} {{ pendingCount() === 1 ? 'vlog' : 'vlogs' }}
+            }
+          </button>
+
+          <p class="upload-note">
+            <app-icon name="sparkles" [size]="14" />
+            <span>A thumbnail frame, duration and resolution are extracted automatically.</span>
+          </p>
+
+          <p class="upload-note">
+            <app-icon name="refresh" [size]="14" />
+            <span>
+              Big clips upload in chunks: keep Safari open until it finishes, and if it stops, tap
+              Import again — it resumes from the last chunk.
+            </span>
+          </p>
+
+          @if (!secureContext) {
+            <p class="upload-note upload-warning">
+              <app-icon name="alert" [size]="14" />
+              <span>
+                This page is not served over HTTPS. iPhone suspends uploads when the screen locks,
+                so use an HTTPS address for long clips.
+              </span>
+            </p>
+          }
+        </div>
+      </div>
+    </aside>
+  </div>
+</div>

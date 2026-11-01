@@ -1,0 +1,79 @@
+<div class="login">
+  <section class="login-art">
+    <div class="sun"></div>
+    <div class="horizon"></div>
+    <div class="art-content">
+      <a class="brand" href="/">
+        <span class="brand-mark"><app-icon name="sun" [size]="20" /></span>
+        <span>Sunset <em>Vlogs</em></span>
+      </a>
+    </div>
+  </section>
+
+  <section class="login-panel">
+    <form class="login-card" (submit)="submit($event)" autocomplete="on">
+      <div class="login-mark"><app-icon name="sun" [size]="24" /></div>
+      <h2>Welcome back</h2>
+      <p class="login-sub">Sign in to the vlog archive.</p>
+
+      @if (expired()) {
+        <div class="login-note">
+          <app-icon name="clock" [size]="16" />
+          Session expired. Please sign in again.
+        </div>
+      }
+
+      <label class="field">
+        <span class="field-label">Username</span>
+        <input
+          type="text"
+          name="username"
+          autocomplete="username"
+          [ngModel]="username()"
+          (ngModelChange)="username.set($event)"
+          placeholder="admin"
+          autofocus
+        />
+      </label>
+
+      <label class="field">
+        <span class="field-label">Password</span>
+        <div class="password-wrap">
+          <input
+            [type]="showPassword() ? 'text' : 'password'"
+            name="password"
+            autocomplete="current-password"
+            [ngModel]="password()"
+            (ngModelChange)="password.set($event)"
+            placeholder="••••••••"
+          />
+          <button
+            type="button"
+            class="password-toggle"
+            (click)="showPassword.set(!showPassword())"
+            [attr.aria-label]="showPassword() ? 'Hide password' : 'Show password'"
+          >
+            <app-icon [name]="showPassword() ? 'eye' : 'shield'" [size]="17" />
+          </button>
+        </div>
+      </label>
+
+      @if (error(); as message) {
+        <div class="login-error" role="alert">
+          <app-icon name="alert" [size]="16" />
+          {{ message }}
+        </div>
+      }
+
+      <button type="submit" class="btn btn-primary login-submit" [disabled]="loading()">
+        @if (loading()) {
+          <app-icon name="refresh" [size]="17" class="spin" />
+          Signing in…
+        } @else {
+          <app-icon name="arrow-left" [size]="17" class="login-arrow" />
+          Enter the archive
+        }
+      </button>
+    </form>
+  </section>
+</div>
